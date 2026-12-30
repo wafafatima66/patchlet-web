@@ -1,29 +1,28 @@
+// Makes every icon from one drawing. Run: npm run android:icons
+import { mkdirSync, writeFileSync } from "node:fs";
 import sharp from "sharp";
-import { mkdirSync } from "node:fs";
 
 mkdirSync("assets", { recursive: true });
+const MARK = `<g transform="rotate(-6 512 512)"><rect x="196" y="206" width="640" height="640" rx="96" fill="#3a2a72" opacity=".28"/><rect x="184" y="188" width="640" height="640" rx="96" fill="#fff6e6"/><rect x="224" y="228" width="560" height="560" rx="66" fill="none" stroke="#e79a86" stroke-width="13" stroke-dasharray="40 27" stroke-linecap="round"/><path fill-rule="evenodd" fill="#5b43b8" d="M380 318H530C640 318 706 384 706 474S640 630 530 630H478V716Q478 748 446 748H412Q380 748 380 716ZM532 556C454 508 462 444 500 444 518 444 532 458 532 472 532 458 546 444 564 444 602 444 610 508 532 556Z"/><path d="M532 556C454 508 462 444 500 444 518 444 532 458 532 472 532 458 546 444 564 444 602 444 610 508 532 556Z" fill="#f0708a"/></g><g transform="rotate(-10 512 180)"><path d="M352 130H672L660 156 672 182 660 208 672 234H352L364 208 352 182 364 156Z" fill="#ffcf6b"/><path d="M412 130l-34 104M476 130l-34 104M540 130l-34 104M604 130l-34 104M664 130l-34 104" stroke="#fff2cf" stroke-width="17" opacity=".85"/></g>`;
+const GRAD = `<defs><linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b7a2f5"/><stop offset="1" stop-color="#7a5fd8"/></linearGradient></defs>`;
+const svg = (inner, size = 1024) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 1024 1024">${inner}</svg>`);
+const scaled = (s) => `<g transform="translate(${512 - 512 * s} ${512 - 512 * s}) scale(${s})">${MARK}</g>`;
+const full = `${GRAD}<rect width="1024" height="1024" fill="url(#b)"/>`;
+const rounded = `${GRAD}<rect width="1024" height="1024" rx="230" fill="url(#b)"/>${MARK}`;
+const png = (inner, file, size = 1024) => sharp(svg(inner, size)).png().toFile(file);
 
-const orb = (size, pad = 0, solid = false) => `
-<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 1024 1024">
-  <defs>
-    <radialGradient id="o" cx=".32" cy=".28" r=".95"><stop offset="0" stop-color="#ffffff"/><stop offset=".38" stop-color="#c9b8f0"/><stop offset=".8" stop-color="#8a73e0"/><stop offset="1" stop-color="#f4b9a6"/></radialGradient>
-    <filter id="n" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" seed="3"/><feColorMatrix type="matrix" values="0 0 0 0 .3 0 0 0 0 .25 0 0 0 0 .2 1.2 0 0 0 -.5"/></filter>
-  </defs>
-  ${solid ? '<rect width="1024" height="1024" fill="#f1e6fb"/>' : ""}
-  <g transform="translate(${pad} ${pad}) scale(${(1024 - 2 * pad) / 1024})">
-    <rect x="130" y="120" width="764" height="784" rx="70" fill="#fbf4e4" transform="rotate(-5 512 512)"/>
-    <rect x="360" y="70" width="320" height="110" fill="#b9a8d8" opacity=".92" transform="rotate(-4 512 125)"/>
-    <circle cx="512" cy="520" r="250" fill="url(#o)"/>
-    <text x="512" y="610" text-anchor="middle" font-family="Georgia, serif" font-weight="700" font-size="330" fill="#ffffff" opacity=".95">P</text>
-  </g>
-</svg>`;
+await png(full + MARK, "assets/icon-only.png");
+await png(scaled(0.72), "assets/icon-foreground.png"); // Android crops the edges, so the drawing stays in the middle
+await png(full, "assets/icon-background.png");
+const splash = `<rect width="1024" height="1024" fill="#f6f0fa"/><g transform="translate(392 392) scale(.234)">${rounded}</g>`;
+await png(splash, "assets/splash.png", 2732);
+await png(splash, "assets/splash-dark.png", 2732);
+await png(full + MARK, "store/icon-512-new.png", 512);
+await png(rounded, "src/app/apple-icon.png", 180);
 
-const bg = `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024"><rect width="1024" height="1024" fill="#f1e6fb"/></svg>`;
-const splash = `<svg xmlns="http://www.w3.org/2000/svg" width="2732" height="2732"><rect width="2732" height="2732" fill="#f6f0fa"/><g transform="translate(866 866) scale(1)">${orb(1000, 0).replace(/<\/?svg[^>]*>/g, "")}</g></svg>`;
-
-await sharp(Buffer.from(orb(1024, 0, true))).png().toFile("assets/icon-only.png");
-await sharp(Buffer.from(orb(1024, 150))).png().toFile("assets/icon-foreground.png");
-await sharp(Buffer.from(bg)).png().toFile("assets/icon-background.png");
-await sharp(Buffer.from(splash)).png().toFile("assets/splash.png");
-await sharp(Buffer.from(splash)).png().toFile("assets/splash-dark.png");
+// favicon.ico with a 48px picture inside
+const p = await sharp(svg(rounded, 48)).png().toBuffer();
+const h = Buffer.alloc(22);
+h.writeUInt16LE(1, 2); h.writeUInt16LE(1, 4); h[6] = 48; h[7] = 48; h.writeUInt16LE(1, 10); h.writeUInt16LE(32, 12); h.writeUInt32LE(p.length, 14); h.writeUInt32LE(22, 18);
+writeFileSync("src/app/favicon.ico", Buffer.concat([h, p]));
 console.log("icons ready");

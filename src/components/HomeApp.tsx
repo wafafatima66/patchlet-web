@@ -1,6 +1,8 @@
 "use client";
 import Link from "next/link";
 import React, { useEffect, useState } from "react";
+import { isMade } from "@/lib/activity";
+import { hideBanner, showBanner } from "@/lib/ads";
 import { loadLocalAvatar, useSession } from "@/lib/auth";
 import { dayPages } from "@/lib/book";
 import { loadBookFor } from "@/lib/bookload";
@@ -37,18 +39,30 @@ export default function HomeApp() {
       setBook(b);
       const st = readStreak();
       setStreak(st);
-      const done = b.pages.some((p) => p.kind === "day" && p.date === todayKey() && (p.items.length > 0 || !!p.flat));
+      const done = b.pages.some((p) => isMade(p) && p.date === todayKey());
       void scheduleStreakReminders({ name: s.name, streak: st.count, doneToday: done });
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.status, s.uid, s.name]);
+
+  // the banner belongs to the home page only, and steps aside for the flipbook
+  const ready = s.status === "in" && !!book && !flip;
+  useEffect(() => {
+    if (!ready) return;
+    void showBanner();
+    window.addEventListener("patchlet-asked", showBanner);
+    return () => {
+      window.removeEventListener("patchlet-asked", showBanner);
+      void hideBanner();
+    };
+  }, [ready]);
 
   if (s.status === "loading") return <div className="center-msg">Opening Patchlet…</div>;
   if (s.status === "out") return <AuthScreen />;
 
   const days = book ? dayPages(book) : [];
   const pages = days.map((p, i) => ({ p, i })).reverse();
-  const doneToday = days.some((p) => p.date === todayKey() && (p.items.length > 0 || !!p.flat));
+  const doneToday = days.some((p) => isMade(p) && p.date === todayKey());
   const week = Array.from({ length: 7 }, (_, i) => {
     const d = new Date();
     d.setDate(d.getDate() - (6 - i));
@@ -66,11 +80,11 @@ export default function HomeApp() {
           Patchlet
         </div>
         <div className="head-right">
-          <div className="streak" title="Days in a row you've made something">
+          <Link href="/streak/" className="streak" title="Your streak and the leaderboard">
             <span className="flame">🔥</span>
             <b>{streak.count}</b>
             <span className="hide-sm">day streak</span>
-          </div>
+          </Link>
           <Link href="/profile" className="avatar-btn" aria-label="Profile and settings">
             <Avatar name={s.name} url={s.photoURL} size={44} />
           </Link>
@@ -104,6 +118,9 @@ export default function HomeApp() {
             ))}
           </div>
           <h3>{streak.count > 0 ? `${streak.count} ${streak.count === 1 ? "day" : "days"} in a row` : "Make your first page today"}</h3>
+          <Link href="/streak/" className="daily-link">
+            Calendar and leaderboard ›
+          </Link>
         </div>
       </section>
 

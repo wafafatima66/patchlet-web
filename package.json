@@ -12,6 +12,7 @@
     "android:icons": "node scripts_make_icons.mjs && capacitor-assets generate --android --assetPath assets"
   },
   "dependencies": {
+    "@capacitor-community/admob": "8.5.1",
     "@capacitor-firebase/analytics": "^8.6.0",
     "@capacitor/android": "^8.5.3",
     "@capacitor/app": "^8.1.2",

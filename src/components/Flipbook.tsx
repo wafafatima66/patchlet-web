@@ -56,7 +56,7 @@ export default function Flipbook({ book, onClose }: { book: Book; name?: string;
     <div className="flip-overlay">
       <div className="flip-top">
         <button className="btn ghost" onClick={onClose}>
-          ← Back to editing
+          ← Back
         </button>
         <div className="flip-title">{book.title}</div>
         <span style={{ width: 120 }} />

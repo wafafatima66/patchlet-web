@@ -1,6 +1,5 @@
 import { FirebaseApp, getApps, initializeApp } from "firebase/app";
 import { Auth, getAuth } from "firebase/auth";
-import { Firestore, getFirestore, initializeFirestore } from "firebase/firestore";
 
 // Fill these in .env.local (see PLAY_STORE_GUIDE.md). Without them the app runs in
 // "local mode": no login, everything stays on the device.
@@ -23,15 +22,3 @@ const getApp = () => {
 };
 
 export const fbAuth = (): Auth => getAuth(getApp());
-// Phones' web views often can't hold the streaming connection Firestore prefers, so a read just hangs.
-// Letting it fall back to plain requests makes the cloud copy load reliably on every device.
-let db: Firestore | null = null;
-export const fbDb = (): Firestore => {
-  if (db) return db;
-  try {
-    db = initializeFirestore(getApp(), { experimentalAutoDetectLongPolling: true });
-  } catch {
-    db = getFirestore(getApp());
-  }
-  return db;
-};

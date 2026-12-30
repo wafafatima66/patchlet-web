@@ -1,12 +1,20 @@
+import type { ArtTheme } from "./art";
 import { BY_ID } from "./catalog";
 import { svgWrap, uri } from "./procedural";
 import { uid } from "./store";
 import { Item, Page } from "./types";
 
-export type CoverTheme = "collage" | "kraft" | "lilac" | "garden" | "night";
+type Classic = "kraft" | "lilac" | "garden" | "night";
+export type CoverTheme = "collage" | Classic | ArtTheme;
 
 export const COVER_THEMES: { id: CoverTheme; label: string }[] = [
   { id: "collage", label: "Daily journal (default)" },
+  { id: "cafe", label: "Cosy cafe" },
+  { id: "lake", label: "Quiet lake" },
+  { id: "library", label: "Flower library" },
+  { id: "study", label: "Autumn study" },
+  { id: "rosy", label: "Rosy desk" },
+  { id: "post", label: "Old letters" },
   { id: "kraft", label: "Kraft scrapbook" },
   { id: "lilac", label: "Lilac dream" },
   { id: "garden", label: "Pressed garden" },
@@ -51,7 +59,7 @@ interface Look {
   underline: string;
 }
 
-const LOOKS: Record<Exclude<CoverTheme, "collage">, Look> = {
+const LOOKS: Record<Classic, Look> = {
   kraft: {
     bg: "kraft",
     ink: "#3b3128",
@@ -182,7 +190,7 @@ const LOOKS: Record<Exclude<CoverTheme, "collage">, Look> = {
   },
 };
 
-function classicCover(name: string, theme: Exclude<CoverTheme, "collage">): Page {
+function classicCover(name: string, theme: Classic): Page {
   const l = LOOKS[theme];
   const sz = fit(name);
   return {
@@ -200,7 +208,7 @@ function classicCover(name: string, theme: Exclude<CoverTheme, "collage">): Page
   };
 }
 
-function classicBack(name: string, theme: Exclude<CoverTheme, "collage">): Page {
+function classicBack(name: string, theme: Classic): Page {
   const l = LOOKS[theme];
   return {
     id: "back",
@@ -362,10 +370,67 @@ function collageBack(name: string): Page {
   };
 }
 
+// ---------- painted designs: full-page art with your name as normal, editable text ----------
+type Line = [text: string, font: Item["font"], size: number, color: string, x: number, y: number, w: number, r?: number, style?: Item["style"]];
+const lines = (tag: string, list: Line[]) => list.map(([t, f, s, c, x, y, w, r = 0, st], i) => txt(`${tag}-${i}`, t, f, s, c, x, y, w, r, st));
+
+function artCover(name: string, t: ArtTheme): Page {
+  const k = fit(name) / 62; // long names get smaller letters
+  const L: Record<ArtTheme, Line[]> = {
+    cafe: [
+      ["This journal", "neat", 36, "#5b4636", 130, 172, 340],
+      ["belongs to", "dance", 74, "#c4703f", 110, 210, 380, -1],
+      [name, "hand", 66 * k, "#5b4636", 110, 396 - 40 * k, 380, -1],
+    ],
+    lake: [
+      ["THIS JOURNAL", "cormorant", 36, "#47616e", 170, 218, 360],
+      ["Belongs to", "dance", 74, "#2f5a70", 160, 256, 380, -2],
+      [name, "cormorant", 58 * k, "#2f4c5a", 160, 372, 380],
+    ],
+    library: [
+      ["the pages of", "indie", 30, "#7c6a86", 316, 292, 270],
+      [name, "dance", 68 * k, "#5d4f86", 306, 334, 290, -2],
+      ["one little story a day", "neat", 21, "#7c6a86", 316, 442, 270],
+    ],
+    study: [
+      ["Notes from the life of", "type", 24, "#4a3a36", 120, 176, 360],
+      [name, "abril", 72 * k, "#a3362f", 90, 218, 420],
+      ["chapter one", "script", 28, "#23373b", 190, 330, 220, -2],
+    ],
+    rosy: [
+      ["this little book belongs to", "indie", 28, "#8a4a62", 110, 196, 380],
+      [name, "pacifico", 62 * k, "#b8485f", 90, 244, 420, -2],
+      ["enjoy the little things", "neat", 24, "#8a4a62", 140, 366, 320],
+    ],
+    post: [
+      ["Letters & days of", "type", 26, "#5a4635", 236, 150, 340],
+      [name, "dance", 74 * k, "#6d3f2a", 230, 196, 350, -2],
+      ["volume one", "type", 20, "#7a6248", 300, 330, 210, -1, "strip"],
+    ],
+  };
+  return { id: "cover", kind: "cover", bg: `art-${t}`, items: lines("cv", L[t]), updated: 0 };
+}
+
+function artBack(name: string, t: ArtTheme): Page {
+  const L: Record<ArtTheme, Line[]> = {
+    cafe: [["the end", "dance", 92, "#c4703f", 110, 190, 380, -2], [`made with warm coffee by ${name}`, "neat", 25, "#5b4636", 120, 326, 360], ["see you on the next page", "indie", 24, "#8a5a44", 150, 666, 300]],
+    lake: [["The End", "dance", 88, "#2f5a70", 170, 236, 360, -2], ["may your days be calm and bright", "cormorant", 28, "#47616e", 160, 362, 380], [`made by ${name}`, "neat", 24, "#47616e", 180, 404, 340]],
+    library: [["the end", "dance", 80, "#5d4f86", 306, 290, 290, -2], ["of this story,", "neat", 25, "#7c6a86", 316, 402, 270], [`written by ${name}`, "indie", 28, "#7c6a86", 316, 440, 270]],
+    study: [["The End", "abril", 84, "#a3362f", 90, 178, 420], [`written by ${name}`, "type", 24, "#4a3a36", 120, 296, 360]],
+    rosy: [["the end", "pacifico", 76, "#b8485f", 90, 196, 420, -2], [`made with love by ${name} ♡`, "neat", 26, "#8a4a62", 110, 336, 380]],
+    post: [["The End", "dance", 86, "#6d3f2a", 230, 220, 350, -2], [`yours truly, ${name}`, "script", 28, "#5a4635", 236, 372, 340, -2], ["return to sender with a smile", "type", 19, "#7a6248", 250, 450, 310, 1, "strip"]],
+  };
+  return { id: "back", kind: "back", bg: `art-${t}-end`, items: lines("bk", L[t]), updated: 0 };
+}
+
+const isArt = (t: CoverTheme): t is ArtTheme => ["cafe", "lake", "library", "study", "rosy", "post"].includes(t);
+
 export function makeCover(name: string, theme: CoverTheme = "collage"): Page {
+  if (isArt(theme)) return artCover(name, theme);
   return theme === "collage" ? collageCover(name) : { ...classicCover(name, theme), updated: 0 };
 }
 
 export function makeBack(name: string, theme: CoverTheme = "collage"): Page {
+  if (isArt(theme)) return artBack(name, theme);
   return theme === "collage" ? collageBack(name) : { ...classicBack(name, theme), updated: 0 };
 }

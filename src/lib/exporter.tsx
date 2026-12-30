@@ -3,7 +3,8 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { toCanvas, toPng } from "html-to-image";
 import PageStatic from "@/components/PageStatic";
-import { beforeExport } from "./ads";
+import { DownloadKind, recordDownload } from "./activity";
+import { finishedAd, prepareAd } from "./ads";
 import { SaveResult, isNative, saveFile } from "./native";
 import { PAGE_H, PAGE_W, Book, Page } from "./types";
 
@@ -63,15 +64,21 @@ const stamp = () => {
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "patchlet";
 
+// counts a finished save, for the person's own numbers
+async function counted(kind: DownloadKind, pages: number, save: Promise<SaveResult>): Promise<SaveResult> {
+  const r = await save;
+  recordDownload(kind, pages);
+  if (kind === "pdf" || kind === "book") void finishedAd();
+  return r;
+}
+
 export async function exportPagePng(book: Book, page: Page, index: number): Promise<SaveResult> {
-  await beforeExport("image");
-  return saveFile(await pageToPng(page, 2), `${slug(book.title)}-page-${index + 1}-${stamp()}.png`, "Save page as image", "Pictures");
+  return counted("image", 1, saveFile(await pageToPng(page, 2), `${slug(book.title)}-page-${index + 1}-${stamp()}.png`, "Save page as image", "Pictures"));
 }
 
 // opens the phone's share sheet (WhatsApp, Instagram, Drive…)
 export async function sharePageImage(book: Book, page: Page, index: number): Promise<SaveResult> {
-  await beforeExport("image");
-  return saveFile(await pageToPng(page, 2), `${slug(book.title)}-page-${index + 1}-${stamp()}.png`, "Share this page");
+  return counted("share", 1, saveFile(await pageToPng(page, 2), `${slug(book.title)}-page-${index + 1}-${stamp()}.png`, "Share this page"));
 }
 
 async function buildPdf(pages: Page[], onProgress?: (n: number, total: number) => void) {
@@ -87,19 +94,21 @@ async function buildPdf(pages: Page[], onProgress?: (n: number, total: number) =
 }
 
 export async function exportPdf(book: Book, pages: Page[], name: string, onProgress?: (n: number, total: number) => void): Promise<SaveResult> {
-  await beforeExport("pdf");
+  void prepareAd();
   const pdf = await buildPdf(pages, onProgress);
   void book;
-  return saveFile(pdf.output("blob"), `${slug(name)}-${stamp()}.pdf`, "Save as PDF", "Documents");
+  return counted(pages.length > 1 ? "book" : "pdf", pages.length, saveFile(pdf.output("blob"), `${slug(name)}-${stamp()}.pdf`, "Save as PDF", "Documents"));
 }
 
 // Print: browsers open the print dialog; in the Android app the PDF opens in the share sheet,
 // where "Print" is one of the options.
 export async function printPages(pages: Page[], name: string, onProgress?: (n: number, total: number) => void) {
-  await beforeExport("print");
+  void prepareAd();
   if (isNative()) {
     const pdf = await buildPdf(pages, onProgress);
     await saveFile(pdf.output("blob"), `${slug(name)}-print.pdf`, "Print");
+    recordDownload("print", pages.length);
+    void finishedAd();
     return;
   }
   const urls: string[] = [];
@@ -119,6 +128,7 @@ export async function printPages(pages: Page[], name: string, onProgress?: (n: n
   await Promise.all(Array.from(doc.images).map((i) => i.decode().catch(() => undefined)));
   frame.contentWindow!.focus();
   frame.contentWindow!.print();
+  recordDownload("print", pages.length);
   setTimeout(() => frame.remove(), 60000);
 }
 

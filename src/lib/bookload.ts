@@ -1,5 +1,6 @@
 import { Session } from "./auth";
 import { normalizeBook } from "./book";
+import { getActivity, isMade } from "./activity";
 import { loadMainBook, mergeStreakDays, saveBook } from "./store";
 import { pullAndMerge, pushBook } from "./sync";
 import { Book } from "./types";
@@ -16,10 +17,11 @@ export async function loadBookFor(s: Session): Promise<Book> {
       const merged = await Promise.race([pullAndMerge(s.uid, book), new Promise<Book>((_, rej) => setTimeout(() => rej(new Error("timeout")), 20000))]);
       book = normalizeBook(merged, s.name);
       lastPullError = "";
-      mergeStreakDays(book.pages.filter((p) => p.kind === "day" && (p.items.length > 0 || !!p.flat) && p.date).map((p) => p.date as string));
+      mergeStreakDays(book.pages.filter((p) => isMade(p) && p.date).map((p) => p.date as string));
       // keep what came from the cloud on this device too, and send up anything only this device has
       await saveBook(book);
       void pushBook(s.uid, book).catch(() => undefined);
+      await getActivity().catch(() => undefined); // brings in streak days from other devices
     } catch (e) {
       // offline: carry on with the device copy
       lastPullError = String((e as { message?: string })?.message ?? e);

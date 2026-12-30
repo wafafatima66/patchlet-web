@@ -1,3 +1,5 @@
+import { ArtTheme, artPage } from "./art";
+
 // Realistic paper backgrounds, drawn as SVG (lighting filter gives a real crumple / fibre feel).
 
 export interface Bg {
@@ -73,6 +75,21 @@ export const BACKGROUNDS: Bg[] = [
   { id: "d-espresso", label: "Espresso", swatch: "#4a3528", dark: true, css: paper("#4a3528", { crumple: 0.7, fibre: 0.6, light: "#ffe9d6" }) },
 ];
 
+// Full-page art, used by the front and end page designs and as papers of their own
+export const ART_PAPERS: Bg[] = (
+  [
+    ["cafe", "Cosy cafe", "#f6c877"],
+    ["lake", "Quiet lake", "#8fb8cf"],
+    ["library", "Flower library", "#b9a3d8"],
+    ["study", "Autumn study", "#a3362f"],
+    ["rosy", "Rosy desk", "#e9c6dc"],
+    ["post", "Old letters", "#d9bd8a"],
+  ] as [ArtTheme, string, string][]
+).flatMap(([t, label, swatch]) => [
+  { id: `art-${t}`, label, swatch, css: uri(artPage(t)) },
+  { id: `art-${t}-end`, label: `${label} 2`, swatch, css: uri(artPage(t, true)) },
+]);
+
 // Plain, flat paper colours (no texture)
 export const PLAIN: Bg[] = [
   ["#ffffff", "Plain white"],
@@ -90,7 +107,7 @@ export const PLAIN: Bg[] = [
   ["#44335a", "Plain aubergine"],
 ].map(([c, label]) => ({ id: `color:${c}`, label, swatch: c, css: `linear-gradient(${c}, ${c})`, dark: ["#2b2833", "#1b1a1d", "#2f3b57", "#36503f", "#6b2f3a", "#44335a"].includes(c) }));
 
-export const BG_MAP: Record<string, Bg> = Object.fromEntries([...BACKGROUNDS, ...PLAIN].map((b) => [b.id, b]));
+export const BG_MAP: Record<string, Bg> = Object.fromEntries([...BACKGROUNDS, ...ART_PAPERS, ...PLAIN].map((b) => [b.id, b]));
 
 export const bgCss = (id: string) => {
   if (id.startsWith("color:")) {

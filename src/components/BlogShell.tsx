@@ -1,6 +1,5 @@
 import Link from "next/link";
 import React from "react";
-import { CONTACT_EMAIL } from "@/lib/site";
 import { PlayBtn } from "./CtaButtons";
 import TrackClicks from "./TrackClicks";
 
@@ -28,7 +27,7 @@ export default function BlogShell({ children }: { children: React.ReactNode }) {
           <Link href="/blog/">Blog</Link>
           <Link href="/privacy/">Privacy</Link>
           <Link href="/delete-account/">Delete account</Link>
-          <a href={`mailto:${CONTACT_EMAIL}`}>Contact</a>
+          <Link href="/contact/">Contact</Link>
         </nav>
       </footer>
     </div>

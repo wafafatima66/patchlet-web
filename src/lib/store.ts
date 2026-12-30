@@ -51,7 +51,6 @@ export async function saveBook(book: Book) {
   if (i >= 0) all[i] = book;
   else all.unshift(book);
   await saveBooks(all);
-  markToday();
 }
 
 export async function clearAllLocal() {

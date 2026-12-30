@@ -3,6 +3,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useEffect, useRef, useState } from "react";
 import { changeAvatar, changeName, deleteAccount, friendlyAuthError, loadLocalAvatar, logout, useSession } from "@/lib/auth";
+import { isMade } from "@/lib/activity";
+import { adChoicesNeeded, openAdChoices } from "@/lib/ads";
 import { todayKey } from "@/lib/daily";
 import { isNative } from "@/lib/native";
 import { analyticsChoice, setAppAnalytics } from "@/lib/analytics";
@@ -19,6 +21,7 @@ export default function ProfileApp() {
   const [sound, setSound] = useState(true);
   const [notify, setNotify] = useState({ enabled: true, hour: 20, minute: 0 });
   const [stats, setStats] = useState(false);
+  const [adChoices, setAdChoices] = useState(false);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -36,6 +39,7 @@ export default function ProfileApp() {
     setSound(soundOn());
     setNotify(readNotify());
     setStats(analyticsChoice() === "yes");
+    void adChoicesNeeded().then(setAdChoices);
   }, []);
 
   const flash = (m: string) => {
@@ -47,7 +51,7 @@ export default function ProfileApp() {
     setNotify(n);
     writeNotify(n);
     const book = await loadMainBook(s.name);
-    const done = book.pages.some((p) => p.kind === "day" && p.date === todayKey() && (p.items.length > 0 || !!p.flat));
+    const done = book.pages.some((p) => isMade(p) && p.date === todayKey());
     await scheduleStreakReminders({ name: s.name, streak: readStreak().count, doneToday: done });
   };
 
@@ -174,6 +178,17 @@ export default function ProfileApp() {
       </section>
 
       <section className="card">
+        <Link href="/streak/" className="menu-link">
+          Streak and leaderboard ›
+        </Link>
+        <Link href="/contact/" className="menu-link">
+          Get help or report a problem ›
+        </Link>
+        {adChoices && (
+          <button className="menu-link" onClick={() => void openAdChoices()}>
+            Ad choices ›
+          </button>
+        )}
         <Link href="/privacy" className="menu-link">
           Privacy policy ›
         </Link>

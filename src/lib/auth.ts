@@ -10,10 +10,12 @@ import {
   signOut,
   updateProfile,
 } from "firebase/auth";
-import { collection, deleteDoc, doc, getDoc, getDocs, setDoc } from "firebase/firestore";
 import { useEffect, useState } from "react";
-import { fbAuth, fbDb, firebaseReady } from "./firebase";
+import { setActivityUser } from "./activity";
 import { track } from "./analytics";
+import { ApiError, JournalInfo, api, closeApi } from "./api";
+import { fbAuth, firebaseReady } from "./firebase";
+import { deleteOldCopy } from "./move";
 import { clearAllLocal, getName, setName, setScope } from "./store";
 
 export interface Session {
@@ -46,15 +48,17 @@ function start() {
     if (u) {
       setScope(u.uid);
       publish({ status: "in", uid: u.uid, name: u.displayName || u.email?.split("@")[0] || "friend", email: u.email ?? "", photoURL: u.photoURL ?? "", local: false });
-      // the profile picture is a small image saved on the account
-      getDoc(doc(fbDb(), "users", u.uid))
-        .then((d) => {
-          const a = d.data()?.avatar as string | undefined;
-          if (a) publish({ photoURL: a });
+      // the name and the small profile picture are saved on the account
+      setActivityUser(u.uid);
+      void api<JournalInfo>("GET", "/journal")
+        .then((j) => {
+          if (j.avatar) publish({ photoURL: j.avatar });
+          if (u.displayName && u.displayName !== j.name) return api("PUT", "/journal", { name: u.displayName });
         })
         .catch(() => undefined);
     } else {
       setScope("local");
+      setActivityUser(null);
       publish({ status: "out", uid: null, name: "", email: "", photoURL: "", local: false });
     }
   });
@@ -75,6 +79,7 @@ export function useSession(): Session {
 }
 
 export const friendlyAuthError = (e: unknown): string => {
+  if (e instanceof ApiError) return e.status ? e.message : "No internet connection.";
   const code = (e as { code?: string })?.code ?? "";
   if (code.includes("invalid-email")) return "That email doesn't look right.";
   if (code.includes("email-already-in-use")) return "An account with this email already exists. Try logging in.";
@@ -89,7 +94,7 @@ export const friendlyAuthError = (e: unknown): string => {
 export async function signUp(name: string, email: string, password: string) {
   const cred = await createUserWithEmailAndPassword(fbAuth(), email.trim(), password);
   await updateProfile(cred.user, { displayName: name.trim() });
-  await setDoc(doc(fbDb(), "users", cred.user.uid), { name: name.trim(), created: Date.now() }, { merge: true });
+  await api("PUT", "/journal", { name: name.trim() }).catch(() => undefined); // sent again the next time the app opens
   publish({ name: name.trim() });
   track("sign_up", { method: "email" });
 }
@@ -112,7 +117,7 @@ export async function changeName(n: string) {
   if (!name) return;
   if (!firebaseReady || !fbAuth().currentUser) return setLocalName(name);
   await updateProfile(fbAuth().currentUser!, { displayName: name });
-  await setDoc(doc(fbDb(), "users", fbAuth().currentUser!.uid), { name }, { merge: true });
+  await api("PUT", "/journal", { name }).catch(() => undefined); // sent again the next time the app opens
   publish({ name });
 }
 
@@ -138,7 +143,7 @@ export async function changeAvatar(file: File) {
     publish({ photoURL: data });
     return;
   }
-  await setDoc(doc(fbDb(), "users", u.uid), { avatar: data }, { merge: true });
+  await api("PUT", "/journal", { avatar: data });
   publish({ photoURL: data });
 }
 
@@ -153,12 +158,14 @@ export async function deleteAccount(password: string) {
   const u = fbAuth().currentUser;
   if (!u || !u.email) throw new Error("not signed in");
   await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, password));
-  const uid = u.uid;
+  // Everything saved goes first, while the login still works. If that fails, the account stays, so nothing is left behind.
+  closeApi(true);
   try {
-    const pages = await getDocs(collection(fbDb(), "users", uid, "pages"));
-    await Promise.all(pages.docs.map((d) => deleteDoc(d.ref)));
-    await deleteDoc(doc(fbDb(), "users", uid));
-  } catch {}
-  await deleteUser(u);
+    await api("DELETE", "/journal");
+    await deleteOldCopy(u.uid).catch(() => undefined);
+    await deleteUser(u);
+  } finally {
+    closeApi(false);
+  }
   await clearAllLocal();
 }

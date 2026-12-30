@@ -1,6 +1,6 @@
 import type React from "react";
 import Link from "next/link";
-import { TESTER_URL, accessMail, CONTACT_EMAIL } from "@/lib/site";
+import { TESTER_URL, accessMail } from "@/lib/site";
 import { PlayBtn, WebBtn } from "./CtaButtons";
 import HeroPages from "./HeroPages";
 import NativeRedirect from "./NativeRedirect";
@@ -51,7 +51,7 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
   { q: "Do I need design skills to make a scrapbook page?", a: "No. Pick a ready-made layout, tap each empty frame to add a photo, and you already have a finished page. You can add tape, stickers, text and doodles on top whenever you like." },
   { q: "How do the photo frames work?", a: "Layouts come with empty photo frames. Tap a frame, choose a photo from your phone, and it fills the frame. If you choose several photos at once, they fill the empty frames in order. You can still cut a photo out, change its background or switch it to a torn edge." },
   { q: "Is there a limit on pages or photos?", a: "No. You can make as many pages as you like and add as many photos as you want to a page. Patchlet is free to use." },
-  { q: "Is Patchlet free?", a: "Yes. You can make pages, use every element and save your work for free. Some gentle ads may appear later in a few places, for example when you save a PDF." },
+  { q: "Is Patchlet free?", a: "Yes. You can make pages, use every element and save your work for free. The Android app shows a small ad on the home page, and sometimes one after you save a PDF or print. There are never ads while you are making a page." },
   { q: "Do I need an account?", a: "No. You can start with just your name. If you sign in with your email, your pages are backed up and show up on all your devices, so you never lose them." },
   { q: "Which devices does it work on?", a: "Android phones and tablets through Google Play. There is also a web version you can try in any browser, which is handy for a quick look." },
   { q: "What is the difference between the web version and the Android app?", a: "The web version has the page editor, elements, text, photos and flipbook. The Android app adds the daily reminder, saving straight into your gallery and a smoother touch experience." },
@@ -318,7 +318,7 @@ export default function Landing() {
           <Link href="/blog/">Blog</Link>
           <Link href="/privacy/">Privacy</Link>
           <Link href="/delete-account/">Delete account</Link>
-          <a href={`mailto:${CONTACT_EMAIL}`}>Contact</a>
+          <Link href="/contact/">Contact</Link>
         </nav>
       </footer>
     </div>

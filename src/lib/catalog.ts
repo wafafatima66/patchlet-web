@@ -4,6 +4,7 @@ import { PROCEDURAL2 } from "./procedural2";
 import { PROCEDURAL3 } from "./procedural3";
 import { PROCEDURAL4 } from "./procedural4";
 import { PROCEDURAL5 } from "./procedural5";
+import { PROCEDURAL6 } from "./procedural6";
 
 export interface Entry extends Sticker {
   gen?: () => string; // regenerates src at add-time (date stamps)
@@ -14,7 +15,7 @@ export interface Entry extends Sticker {
 
 const emojiEntries: Entry[] = EMOJI.map((e, i) => ({ id: `emoji-${i}`, cat: "emoji", label: e, src: "", w: 90, h: 80, emoji: e }));
 
-export const ALL: Entry[] = [...PROCEDURAL, ...PROCEDURAL2, ...PROCEDURAL3, ...PROCEDURAL4, ...PROCEDURAL5];
+export const ALL: Entry[] = [...PROCEDURAL, ...PROCEDURAL2, ...PROCEDURAL3, ...PROCEDURAL4, ...PROCEDURAL5, ...PROCEDURAL6];
 
 // ---- colour families: the same design in several colours is shown once, then recoloured on the page ----
 const COLOR_WORDS = new Set([
@@ -79,6 +80,7 @@ export interface CatDef {
 }
 
 export const ELEMENT_CATS: CatDef[] = [
+  { id: "cozy", label: "Cosy corner" },
   { id: "tape", label: "Washi tape" },
   { id: "paper", label: "Torn paper & corners" },
   { id: "brush", label: "Brush strokes" },
@@ -112,6 +114,7 @@ export const byCat = (cat: string): Entry[] => (cat === "emoji" ? emojiEntries :
 
 // a few broad groups instead of fifteen tabs
 export const ELEMENT_GROUPS: { id: string; label: string; cats: string[] }[] = [
+  { id: "cozy", label: "Cosy corner", cats: ["cozy"] },
   { id: "tape", label: "Tape & paper", cats: ["tape", "paper", "brush", "pattern"] },
   { id: "frames", label: "Frames & lace", cats: ["frames", "borders", "film", "lace"] },
   { id: "stamps", label: "Stamps & tickets", cats: ["envelopes", "tickets", "countries", "datestamps", "stamps"] },

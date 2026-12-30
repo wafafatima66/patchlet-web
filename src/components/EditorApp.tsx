@@ -3,11 +3,11 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { loadLocalAvatar, useSession } from "@/lib/auth";
-import { BACKGROUNDS, PLAIN } from "@/lib/backgrounds";
+import { ART_PAPERS, BACKGROUNDS, PLAIN } from "@/lib/backgrounds";
 import { addDayPage } from "@/lib/book";
 import { loadBookFor } from "@/lib/bookload";
 import { ALL_ELEMENTS, BY_ID, ELEMENT_GROUPS, groupElements, ELEMENTS, Entry, Pack, STICKERS, Category, findEntry, loadPacks, packCategories, variantsOf } from "@/lib/catalog";
-import { COVER_THEMES, CoverTheme, makeBack, makeCover } from "@/lib/cover";
+import { CoverTheme, makeBack, makeCover } from "@/lib/cover";
 import { todayKey, todayPage } from "@/lib/daily";
 import { exportPagePng, exportPdf, printPages, sharePageImage } from "@/lib/exporter";
 import { isNative } from "@/lib/native";
@@ -20,7 +20,9 @@ import { autoCutout, bakeLasso, plainBackgroundCutout, smallPhoto } from "@/lib/
 import { PBG_COLORS, PBG_GRADIENTS, PhotoBg } from "@/lib/photoBg";
 import { describeSyncError, pullAndMerge, pushBook } from "@/lib/sync";
 import { TEMPLATES } from "@/lib/templates";
+import CoverPicker from "./CoverPicker";
 import TemplateGrid from "./TemplateGrid";
+import { isMade, recordBook } from "@/lib/activity";
 import { track } from "@/lib/analytics";
 import { Book, EdgeKind, FontKey, Item, PAGE_H, PAGE_W, Page, PenKind, PhotoFrame, TextStyle } from "@/lib/types";
 import Avatar from "./Avatar";
@@ -143,12 +145,13 @@ export default function EditorApp() {
     loadBookFor(s).then((b) => {
       let cur = b;
       let at = -1;
+      if (pageParam === "cover" || pageParam === "back") setTab("paper");
       if (pageParam === "cover") at = 0;
       else if (pageParam === "back") at = b.pages.length - 1;
       else if (pageParam) at = b.pages.findIndex((p) => p.id === pageParam);
       if (at < 0) at = b.pages.findIndex((p) => p.kind === "day" && p.date === todayKey() && !p.flat);
       if (at < 0) {
-        cur = addDayPage(b, todayPage());
+        cur = addDayPage(b, { ...todayPage(), updated: 0 }); // 0: not touched yet, so it isn't backed up or counted
         at = cur.pages.length - 2; // just before the back cover
       }
       loaded.current = false;
@@ -169,7 +172,8 @@ export default function EditorApp() {
     const t = setTimeout(async () => {
       if (first) return;
       await saveBook(book);
-      const done = book.pages.some((p) => p.kind === "day" && p.date === todayKey() && (p.items.length > 0 || !!p.flat));
+      recordBook(book);
+      const done = book.pages.some((p) => isMade(p) && p.date === todayKey());
       void scheduleStreakReminders({ name: s.name, streak: readStreak().count, doneToday: done });
     }, 500);
     const c = s.uid ? setTimeout(() => void pushNow(), 6000) : null;
@@ -240,6 +244,11 @@ export default function EditorApp() {
     document.addEventListener("visibilitychange", on);
     return () => document.removeEventListener("visibilitychange", on);
   }, [pushNow]);
+
+  // keep the open page's thumbnail in sight
+  useEffect(() => {
+    document.querySelector(".pthumb.on")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [pageIdx, book?.pages.length]);
 
   // ---- canvas fit ----
   useEffect(() => {
@@ -476,11 +485,20 @@ export default function EditorApp() {
     note("Editable copy made. Add things on top of the picture.");
   };
 
+  // front and end page designs. "both" keeps the two matching.
+  const [both, setBoth] = useState(false);
   const restyleCover = (theme: CoverTheme) => {
-    if (!page || !confirm("Replace this page with a fresh design? Your current items on it will be removed.")) return;
+    if (!page || !book) return;
+    const targets = book.pages.filter((p) => p.id === page.id || (both && (p.kind === "cover" || p.kind === "back")));
+    // the design's own pieces have cv-, bk-… ids; anything else was added by the person
+    const mine = targets.some((p) => p.items.some((i) => !/^(cv|cw|cu|cs|bk|bw|rn)-/.test(i.id)));
+    if (mine && !confirm("Use this design? The things you added to this page will be removed. You can undo it.")) return;
     snapshot();
-    const fresh = page.kind === "back" ? makeBack(s.name, theme) : makeCover(s.name, theme);
-    patchPage(page.id, { items: fresh.items, bg: fresh.bg, frame: undefined });
+    track("cover_theme", { theme });
+    targets.forEach((p) => {
+      const fresh = p.kind === "back" ? makeBack(s.name, theme) : makeCover(s.name, theme);
+      patchPage(p.id, { items: fresh.items, bg: fresh.bg, frame: undefined, flat: undefined });
+    });
     setSelectedId(null);
   };
 
@@ -835,6 +853,7 @@ export default function EditorApp() {
             </div>
           ) : (
           <div
+            key={tab}
             className="panel-body"
             onScroll={(e) => {
               const el = e.currentTarget;
@@ -1124,14 +1143,11 @@ export default function EditorApp() {
               <div className="form">
                 {page.kind !== "day" && (
                   <>
-                    <label className="lbl">{page.kind === "cover" ? "Cover style" : "End page style"}</label>
-                    <div className="chips wrap">
-                      {COVER_THEMES.map((t) => (
-                        <button key={t.id} className="chip" onClick={() => restyleCover(t.id)}>
-                          {t.label}
-                        </button>
-                      ))}
-                    </div>
+                    <label className="lbl">{page.kind === "cover" ? "Front page designs" : "End page designs"}</label>
+                    <label className="check">
+                      <input type="checkbox" checked={both} onChange={(e) => setBoth(e.target.checked)} /> Change front and end pages together
+                    </label>
+                    <CoverPicker kind={page.kind === "back" ? "back" : "cover"} name={s.name} onPick={restyleCover} />
                   </>
                 )}
                 <label className="lbl">Page layouts</label>
@@ -1164,7 +1180,7 @@ export default function EditorApp() {
                 </div>
                 <label className="lbl">Textured paper</label>
                 <div className="grid bgs">
-                  {BACKGROUNDS.map((b) => (
+                  {[...BACKGROUNDS, ...ART_PAPERS].map((b) => (
                     <button
                       key={b.id}
                       className={`bgcell ${page.bg === b.id ? "on" : ""}`}
@@ -1269,10 +1285,10 @@ export default function EditorApp() {
                   )}
                 </div>
               ))}
-              <button className="pthumb add" onClick={addPage} aria-label="Add page">
-                +
-              </button>
             </div>
+            <button className="pthumb add" onClick={addPage} aria-label="Add page">
+              +
+            </button>
           </div>
         </main>
       </div>
